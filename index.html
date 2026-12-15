@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Роза Признаний — 3D</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #140814 0%, #07030a 60%, #020104 100%);
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      color: #fff;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass {
+      background: rgba(18, 12, 24, 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    #top-bar {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 26px;
+      border-radius: 999px;
+      text-align: center;
+      z-index: 10;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      max-width: 90vw;
+    }
+
+    #top-bar h1 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    #subtitle {
+      margin-top: 4px;
+      font-size: 14px;
+      color: #ff85a2;
+      min-height: 20px;
+      transition: opacity 0.35s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #controls {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 20px;
+      z-index: 10;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      max-width: 94vw;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: rgba(255, 77, 121, 0.35);
+      border-color: rgba(255, 110, 150, 0.8);
+      box-shadow: 0 0 16px rgba(255, 77, 121, 0.4);
+    }
+
+    .divider {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 2px 4px;
+    }
+
+    .palette-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.2);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.6);
+    }
+
+    #toggle-ui-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.25s ease;
+    }
+
+    #toggle-ui-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    #popup-card {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      padding: 18px 28px;
+      border-radius: 18px;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #popup-card.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #popup-phrase {
+      font-size: 26px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 0 18px rgba(255, 80, 130, 0.85);
+    }
+
+    #popup-lang {
+      margin-top: 6px;
+      font-size: 13px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    body.ui-hidden #top-bar,
+    body.ui-hidden #controls {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(15px);
+    }
+
+    body.ui-hidden #top-bar {
+      transform: translateX(-50%) translateY(-15px);
+    }
+
+    @media (max-width: 640px) {
+      #top-bar {
+        top: 14px;
+        padding: 10px 18px;
+      }
+      #top-bar h1 {
+        font-size: 13px;
+      }
+      #subtitle {
+        font-size: 12px;
+      }
+      #controls {
+        bottom: 14px;
+        padding: 10px;
+        gap: 6px;
+      }
+      .btn {
+        padding: 7px 11px;
+        font-size: 12px;
+      }
+      .divider {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="top-bar" class="glass">
+    <h1>Роза Признаний</h1>
+    <div id="subtitle">Я тебя люблю — Русский</div>
+  </div>
+
+  <button id="toggle-ui-btn" class="glass" title="Скрыть / показать интерфейс">👁</button>
+
+  <div id="popup-card" class="glass">
+    <div id="popup-phrase">Я тебя люблю</div>
+    <div id="popup-lang">Русский</div>
+  </div>
+
+  <div id="controls" class="glass">
+    <button class="btn" id="btn-assemble">Сборка</button>
+    <button class="btn" id="btn-bloom">Цветение</button>
+    <button class="btn" id="btn-vortex">Вихрь</button>
+    <button class="btn active" id="btn-rotate">Вращение</button>
+    <div class="divider"></div>
+    <div class="palette-group">
+      <div class="swatch active" data-palette="crimson" title="Алая классика" style="background: linear-gradient(135deg, #ff1e56, #ff85a2);"></div>
+      <div class="swatch" data-palette="sunset" title="Неоновый закат" style="background: linear-gradient(135deg, #ff5f6d, #ffc371);"></div>
+      <div class="swatch" data-palette="gold" title="Золотая роза" style="background: linear-gradient(135deg, #f6d365, #fda085);"></div>
+      <div class="swatch" data-palette="ice" title="Ледяной космос" style="background: linear-gradient(135deg, #4facfe, #00f2fe);"></div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const PHRASES = [
+      ["Я тебя люблю", "Русский"],
+      ["I love you", "Английский"],
+      ["Je t'aime", "Французский"],
+      ["Te quiero", "Испанский"],
+      ["Ti amo", "Итальянский"],
+      ["Ich liebe dich", "Немецкий"],
+      ["Eu te amo", "Португальский"],
+      ["愛してる", "Японский"],
+      ["사랑해", "Корейский"],
+      ["我爱你", "Китайский"],
+      ["Мен сені сүйемін", "Казахский"],
+      ["Я тебе кохаю", "Украинский"],
+      ["Я цябе кахаю", "Белорусский"],
+      ["Kocham cię", "Польский"],
+      ["Miluji tě", "Чешский"],
+      ["Ľúbim ťa", "Словацкий"],
+      ["Szeretlek", "Венгерский"],
+      ["Te iubesc", "Румынский"],
+      ["Обичам те", "Болгарский"],
+      ["Волим те", "Сербский"],
+      ["Volim te", "Хорватский"],
+      ["Ljubim te", "Словенский"],
+      ["Σ' αγαπώ", "Греческий"],
+      ["Seni seviyorum", "Турецкий"],
+      ["أحبك", "Арабский"],
+      ["אני אוהב אותך", "Иврит"],
+      ["دوستت دارم", "Персидский"],
+      ["मैं तुमसे प्यार करता हूँ", "Хинди"],
+      ["আমি তোমায় ভালোবাসি", "Бенгальский"],
+      ["ฉันรักคุณ", "Тайский"],
+      ["Anh yêu em", "Вьетнамский"],
+      ["Aku cinta kamu", "Индонезийский"],
+      ["Saya cinta awak", "Малайский"],
+      ["Mahal kita", "Тагальский"],
+      ["Ik hou van jou", "Нидерландский"],
+      ["Jag älskar dig", "Шведский"],
+      ["Jeg elsker deg", "Норвежский"],
+      ["Jeg elsker dig", "Датский"],
+      ["Rakastan sinua", "Финский"],
+      ["Ég elska þig", "Исландский"],
+      ["Ma armastan sind", "Эстонский"],
+      ["Es tevi mīlu", "Латышский"],
+      ["Aš tave myliu", "Литовский"],
+      ["მიყვარხარ", "Грузинский"],
+      ["Ես քեզ սիրում եմ", "Армянский"],
+      ["Səni sevirəm", "Азербайджанский"],
+      ["Men seni sevaman", "Узбекский"],
+      ["Мен сени сүйөм", "Киргизский"],
+      ["Би чамд хайртай", "Монгольский"],
+      ["Nakupenda", "Суахили"],
+      ["Ndiyikuthanda", "Зулу"],
+      ["Ek het jou lief", "Африкаанс"],
+      ["T'estimo", "Каталанский"],
+      ["Maite zaitut", "Баскский"],
+      ["Tá grá agam duit", "Ирландский"],
+      ["Aloha wau iā 'oe", "Гавайский"]
+    ];
+
+    const PALETTES = {
+      crimson: {
+        inner: new THREE.Color('#ff1e56'),
+        outer: new THREE.Color('#ff7597'),
+        highlight: new THREE.Color('#ffd1dc'),
+        stem: new THREE.Color('#2ecc71'),
+        leaf: new THREE.Color('#1abc9c'),
+        accent: '#ff85a2'
+      },
+      sunset: {
+        inner: new THREE.Color('#ff2e63'),
+        outer: new THREE.Color('#ff9a5a'),
+        highlight: new THREE.Color('#ffe082'),
+        stem: new THREE.Color('#26de81'),
+        leaf: new THREE.Color('#20bf6b'),
+        accent: '#ffb36b'
+      },
+      gold: {
+        inner: new THREE.Color('#ff9f1c'),
+        outer: new THREE.Color('#ffd166'),
+        highlight: new THREE.Color('#fff3b0'),
+        stem: new THREE.Color('#52b788'),
+        leaf: new THREE.Color('#40916c'),
+        accent: '#ffd166'
+      },
+      ice: {
+        inner: new THREE.Color('#3a86ff'),
+        outer: new THREE.Color('#00f5d4'),
+        highlight: new THREE.Color('#e0fbfc'),
+        stem: new THREE.Color('#00b4d8'),
+        leaf: new THREE.Color('#48cae4'),
+        accent: '#64dfdf'
+      }
+    };
+
+    let currentPaletteKey = 'crimson';
+    let currentPalette = PALETTES.crimson;
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x050208, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 300);
+    camera.position.set(0, 6.5, 22);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 8;
+    controls.maxDistance = 45;
+    controls.target.set(0, 1.5, 0);
+
+    const roseGroup = new THREE.Group();
+    scene.add(roseGroup);
+
+    const textureCache = new Map();
+
+    function getTextTexture(text) {
+      if (textureCache.has(text)) {
+        return textureCache.get(text);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '700 44px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      textureCache.set(text, texture);
+      return texture;
+    }
+
+    const items = [];
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const petalCount = 26;
+    let phraseIndex = 0;
+
+    function addSpriteItem(targetPos, bloomPos, type, layerRatio, baseScale) {
+      const pair = PHRASES[phraseIndex % PHRASES.length];
+      phraseIndex++;
+
+      const texture = getTextTexture(pair[0]);
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        color: new THREE.Color('#ffffff'),
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const sprite = new THREE.Sprite(material);
+      const startAngle = Math.random() * Math.PI * 2;
+      const startRadius = 18 + Math.random() * 26;
+      const startPos = new THREE.Vector3(
+        Math.cos(startAngle) * startRadius,
+        (Math.random() - 0.5) * 26,
+        Math.sin(startAngle) * startRadius
+      );
+
+      sprite.position.copy(startPos);
+      sprite.scale.set(baseScale * 3.2, baseScale * 0.8, 1);
+      roseGroup.add(sprite);
+
+      items.push({
+        sprite,
+        material,
+        phrase: pair[0],
+        lang: pair[1],
+        type,
+        layerRatio,
+        baseScale,
+        startPos,
+        targetPos,
+        bloomPos,
+        phase: Math.random() * Math.PI * 2,
+        delay: Math.random() * 0.35,
+        vortexAngle: Math.atan2(targetPos.z, targetPos.x),
+        vortexRadius: Math.hypot(targetPos.x, targetPos.z) + 2.5
+      });
+    }
+
+    for (let p = 0; p < petalCount; p++) {
+      const layerRatio = p / (petalCount - 1);
+      const petalAngle = p * goldenAngle;
+      const petalRadius = 0.7 + layerRatio * 4.4;
+      const petalHeight = 5.4 - layerRatio * 2.1;
+      const tilt = 0.25 + layerRatio * 1.15;
+      const pointsPerPetal = 14;
+
+      for (let i = 0; i < pointsPerPetal; i++) {
+        const u = (i / (pointsPerPetal - 1)) * 2 - 1;
+        const v = (i % 4) / 3;
+
+        const arch = Math.cos(u * Math.PI * 0.5);
+        const localR = petalRadius * (0.45 + v * 0.65) + arch * (0.6 + layerRatio * 0.8);
+        const angleOffset = u * (0.42 + layerRatio * 0.28);
+        const a = petalAngle + angleOffset;
+
+        const x = Math.cos(a) * localR;
+        const z = Math.sin(a) * localR;
+        const cup = Math.sin(v * Math.PI) * 1.15 - (1 - arch) * 0.7;
+        const y = petalHeight + cup * Math.cos(tilt * 0.5) + v * (1.2 - layerRatio * 0.8);
+
+        const targetPos = new THREE.Vector3(x, y, z);
+
+        const bloomSpread = 1.48 + layerRatio * 0.55;
+        const bloomPos = new THREE.Vector3(
+          x * bloomSpread,
+          y - layerRatio * 1.25 + 0.4,
+          z * bloomSpread
+        );
+
+        const scale = 0.48 + layerRatio * 0.22;
+        addSpriteItem(targetPos, bloomPos, 'petal', layerRatio, scale);
+      }
+    }
+
+    const stemCount = 34;
+    for (let i = 0; i < stemCount; i++) {
+      const t = i / (stemCount - 1);
+      const y = 3.6 - t * 11.5;
+      const x = Math.sin(t * Math.PI * 1.2) * 0.75;
+      const z = Math.cos(t * Math.PI * 0.9) * 0.35;
+      const pos = new THREE.Vector3(x, y, z);
+      addSpriteItem(pos, pos.clone(), 'stem', t, 0.44);
+    }
+
+    const leavesConfig = [
+      { y: -0.6, side: 1, rot: 0.4 },
+      { y: -2.8, side: -1, rot: -0.5 },
+      { y: -4.8, side: 1, rot: 0.8 }
+    ];
+
+    for (let l = 0; l < leavesConfig.length; l++) {
+      const cfg = leavesConfig[l];
+      const stemT = (3.6 - cfg.y) / 11.5;
+      const baseX = Math.sin(stemT * Math.PI * 1.2) * 0.75;
+      const baseZ = Math.cos(stemT * Math.PI * 0.9) * 0.35;
+
+      for (let j = 0; j < 14; j++) {
+        const s = (j + 1) / 14;
+        const width = Math.sin(s * Math.PI) * 1.45;
+        const offsetSign = (j % 2 === 0) ? 1 : -1;
+        const lx = baseX + cfg.side * (0.4 + s * 3.6);
+        const ly = cfg.y - s * 0.85 + Math.sin(s * Math.PI) * 0.55;
+        const lz = baseZ + Math.sin(cfg.rot) * s * 1.8 + offsetSign * width * 0.45;
+
+        const pos = new THREE.Vector3(lx, ly, lz);
+        const bloomPos = new THREE.Vector3(lx * 1.08, ly + 0.15, lz * 1.08);
+        addSpriteItem(pos, bloomPos, 'leaf', s, 0.42);
+      }
+    }
+
+    function applyPalette(key) {
+      currentPaletteKey = key;
+      currentPalette = PALETTES[key];
+      document.getElementById('subtitle').style.color = currentPalette.accent;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type === 'petal') {
+          const c = currentPalette.inner.clone().lerp(currentPalette.outer, item.layerRatio);
+          item.baseColor = c;
+          item.material.color.copy(c);
+        } else if (item.type === 'stem') {
+          item.baseColor = currentPalette.stem.clone();
+          item.material.color.copy(item.baseColor);
+        } else {
+          item.baseColor = currentPalette.leaf.clone();
+          item.material.color.copy(item.baseColor);
+        }
+      }
+    }
+
+    applyPalette('crimson');
+
+    const starCount = 1200;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 24 + Math.random() * 85;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPositions[i * 3 + 2] = r * Math.cos(phi);
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xffd6e7,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.7,
+      blending: THREE.AdditiveBlending
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    let assembleProgress = 0;
+    let isBloomed = false;
+    let bloomValue = 0;
+    let isVortex = false;
+    let vortexValue = 0;
+    let autoRotate = true;
+
+    let waveOrigin = new THREE.Vector3();
+    let waveTime = 10;
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    let popupTimeout = null;
+
+    function showPopup(phrase, lang) {
+      const card = document.getElementById('popup-card');
+      document.getElementById('popup-phrase').textContent = phrase;
+      document.getElementById('popup-lang').textContent = lang;
+      card.classList.add('show');
+      if (popupTimeout) clearTimeout(popupTimeout);
+      popupTimeout = setTimeout(() => {
+        card.classList.remove('show');
+      }, 2400);
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 8) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const sprites = items.map(it => it.sprite);
+      const hits = raycaster.intersectObjects(sprites, false);
+
+      if (hits.length > 0) {
+        const hitSprite = hits[0].object;
+        const found = items.find(it => it.sprite === hitSprite);
+        if (found) {
+          waveOrigin.copy(found.sprite.position);
+          waveTime = 0;
+          showPopup(found.phrase, found.lang);
+        }
+      }
+    });
+
+    const btnAssemble = document.getElementById('btn-assemble');
+    const btnBloom = document.getElementById('btn-bloom');
+    const btnVortex = document.getElementById('btn-vortex');
+    const btnRotate = document.getElementById('btn-rotate');
+    const btnToggleUi = document.getElementById('toggle-ui-btn');
+
+    btnAssemble.addEventListener('click', () => {
+      assembleProgress = 0;
+      isVortex = false;
+      btnVortex.classList.remove('active');
+    });
+
+    btnBloom.addEventListener('click', () => {
+      isBloomed = !isBloomed;
+      btnBloom.classList.toggle('active', isBloomed);
+    });
+
+    btnVortex.addEventListener('click', () => {
+      isVortex = !isVortex;
+      btnVortex.classList.toggle('active', isVortex);
+    });
+
+    btnRotate.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      btnRotate.classList.toggle('active', autoRotate);
+    });
+
+    btnToggleUi.addEventListener('click', () => {
+      document.body.classList.toggle('ui-hidden');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() === 'h') {
+        document.body.classList.toggle('ui-hidden');
+      }
+    });
+
+    document.querySelectorAll('.swatch').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        applyPalette(el.dataset.palette);
+      });
+    });
+
+    let subIndex = 0;
+    const subtitleEl = document.getElementById('subtitle');
+    setInterval(() => {
+      subIndex = (subIndex + 1) % PHRASES.length;
+      subtitleEl.style.opacity = '0';
+      setTimeout(() => {
+        subtitleEl.textContent = `${PHRASES[subIndex][0]} — ${PHRASES[subIndex][1]}`;
+        subtitleEl.style.opacity = '1';
+      }, 300);
+    }, 3200);
+
+    const clock = new THREE.Clock();
+    const tempVec = new THREE.Vector3();
+    const tempColor = new THREE.Color();
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (assembleProgress < 1.35) {
+        assembleProgress += dt * 0.42;
+      }
+
+      const targetBloom = isBloomed ? 1 : 0;
+      bloomValue += (targetBloom - bloomValue) * Math.min(1, dt * 3.5);
+
+      const targetVortex = isVortex ? 1 : 0;
+      vortexValue += (targetVortex - vortexValue) * Math.min(1, dt * 2.8);
+
+      if (waveTime < 4.5) {
+        waveTime += dt * 2.2;
+      }
+
+      if (autoRotate) {
+        roseGroup.rotation.y += dt * (0.24 + vortexValue * 0.9);
+      }
+      stars.rotation.y -= dt * 0.025;
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const localT = Math.max(0, Math.min(1, (assembleProgress - it.delay)));
+        const eased = easeOutCubic(localT);
+
+        tempVec.copy(it.targetPos).lerp(it.bloomPos, bloomValue);
+
+        const breathe = Math.sin(elapsed * 1.8 + it.phase) * 0.09;
+        tempVec.x *= 1 + breathe * 0.25;
+        tempVec.y += breathe;
+        tempVec.z *= 1 + breathe * 0.25;
+
+        if (vortexValue > 0.001) {
+          const angle = it.vortexAngle + elapsed * 2.4 + (tempVec.y + 8) * 0.25;
+          const radius = it.vortexRadius + 4.5 + Math.sin(elapsed * 2 + it.phase) * 1.4;
+          const vx = Math.cos(angle) * radius;
+          const vz = Math.sin(angle) * radius;
+          const vy = tempVec.y + Math.sin(elapsed * 1.5 + it.phase) * 1.8;
+          tempVec.lerp(new THREE.Vector3(vx, vy, vz), vortexValue);
+        }
+
+        if (eased < 1) {
+          const swirl = (1 - eased) * 5.0;
+          const sx = it.startPos.x * Math.cos(swirl) - it.startPos.z * Math.sin(swirl);
+          const sz = it.startPos.x * Math.sin(swirl) + it.startPos.z * Math.cos(swirl);
+          it.sprite.position.set(
+            sx + (tempVec.x - sx) * eased,
+            it.startPos.y + (tempVec.y - it.startPos.y) * eased,
+            sz + (tempVec.z - sz) * eased
+          );
+        } else {
+          it.sprite.position.copy(tempVec);
+        }
+
+        let waveBoost = 0;
+        if (waveTime < 4.5) {
+          const d = it.sprite.position.distanceTo(waveOrigin);
+          const waveFront = waveTime * 7.5;
+          const diff = Math.abs(d - waveFront);
+          if (diff < 2.2) {
+            waveBoost = Math.cos((diff / 2.2) * Math.PI * 0.5);
+          }
+        }
+
+        const scalePulse = it.baseScale * (1 + waveBoost * 0.45);
+        it.sprite.scale.set(scalePulse * 3.2, scalePulse * 0.8, 1);
+
+        tempColor.copy(it.baseColor);
+        if (waveBoost > 0) {
+          tempColor.lerp(currentPalette.highlight, waveBoost * 0.9);
+        }
+        it.material.color.copy(tempColor);
+        it.material.opacity = Math.min(1, 0.78 + waveBoost * 0.22);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
